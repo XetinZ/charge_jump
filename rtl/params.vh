@@ -33,6 +33,12 @@ localparam integer UART_PROBE = 0;            // 1 = 핀 확인용 빌드: 네 �
 localparam integer TAUNT_FRAMES    = 180;     // 떨어졌을 때 LCD 에 놀림 문구를 띄우는 시간 (3초)
 localparam integer SEG_S0_IS_LEFT  = 1;       // 8자리 7-세그먼트: AR_SEG_S0 이 맨 왼쪽 자리면 1
 
+// ---- 풀컬러 LED, 스텝 모터 ----
+localparam integer RGB_ACTIVE_LOW   = 0;      // 풀컬러 LED 가 0 에서 켜지면 1
+localparam integer STEP_PX_PER_STEP = 4;      // 높이 다이얼: 1스텝당 높이 [px] (전체 1440px → 360스텝)
+localparam integer STEP_US          = 2500;   // 스텝 간격 [us]. 모터가 떨기만 하고 안 돌면 늘린다
+localparam integer STEP_REVERSE     = 0;      // 올라갈 때 도는 방향을 바꾸려면 1
+
 // ---- 우주 스테이지 어둠 기믹 (CDS 조도 센서, ADC AD7908) ----
 // 보정 모드(DIP_SW7)에서 8자리 7-세그먼트에 채널별 값이 나온다. CDS 를 가렸다 비췄다 하며 값이 크게 바뀌는 채널을 찾는다
 localparam integer DARK_SCREEN = 2;           // 어둠 기믹을 쓰는 화면 (우주)

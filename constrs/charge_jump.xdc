@@ -99,5 +99,25 @@ set_property -dict {PACKAGE_PIN H7 IOSTANDARD LVCMOS33} [get_ports adc_sclk]  ;#
 set_property -dict {PACKAGE_PIN H5 IOSTANDARD LVCMOS33} [get_ports adc_din]   ;# SPI_DIN  (칩의 입력)
 set_property -dict {PACKAGE_PIN J6 IOSTANDARD LVCMOS33} [get_ports adc_dout]  ;# SPI_DOUT (칩의 출력)
 
+## ---- 확장: 풀컬러 LED 4개 (극성은 params.vh 의 RGB_ACTIVE_LOW) ----
+set_property -dict {PACKAGE_PIN T2 IOSTANDARD LVCMOS33} [get_ports {fled_r[0]}]  ;# F_LED1_RED
+set_property -dict {PACKAGE_PIN U1 IOSTANDARD LVCMOS33} [get_ports {fled_r[1]}]  ;# F_LED2_RED
+set_property -dict {PACKAGE_PIN P2 IOSTANDARD LVCMOS33} [get_ports {fled_r[2]}]  ;# F_LED3_RED
+set_property -dict {PACKAGE_PIN R3 IOSTANDARD LVCMOS33} [get_ports {fled_r[3]}]  ;# F_LED4_RED
+set_property -dict {PACKAGE_PIN U5 IOSTANDARD LVCMOS33} [get_ports {fled_g[0]}]  ;# F_LED1_GREEN
+set_property -dict {PACKAGE_PIN V1 IOSTANDARD LVCMOS33} [get_ports {fled_g[1]}]  ;# F_LED2_GREEN
+set_property -dict {PACKAGE_PIN R7 IOSTANDARD LVCMOS33} [get_ports {fled_g[2]}]  ;# F_LED3_GREEN
+set_property -dict {PACKAGE_PIN T6 IOSTANDARD LVCMOS33} [get_ports {fled_g[3]}]  ;# F_LED4_GREEN
+set_property -dict {PACKAGE_PIN U3 IOSTANDARD LVCMOS33} [get_ports {fled_b[0]}]  ;# F_LED1_BLUE
+set_property -dict {PACKAGE_PIN W2 IOSTANDARD LVCMOS33} [get_ports {fled_b[1]}]  ;# F_LED2_BLUE
+set_property -dict {PACKAGE_PIN R5 IOSTANDARD LVCMOS33} [get_ports {fled_b[2]}]  ;# F_LED3_BLUE
+set_property -dict {PACKAGE_PIN T3 IOSTANDARD LVCMOS33} [get_ports {fled_b[3]}]  ;# F_LED4_BLUE
+
+## ---- 확장: 스텝 모터 (높이 다이얼). step_coil = {A, B, /A, /B} ----
+set_property -dict {PACKAGE_PIN Y20 IOSTANDARD LVCMOS33} [get_ports {step_coil[3]}]  ;# STEP_A
+set_property -dict {PACKAGE_PIN Y22 IOSTANDARD LVCMOS33} [get_ports {step_coil[2]}]  ;# STEP_B
+set_property -dict {PACKAGE_PIN AA20 IOSTANDARD LVCMOS33} [get_ports {step_coil[1]}]  ;# STEP_AN
+set_property -dict {PACKAGE_PIN AA21 IOSTANDARD LVCMOS33} [get_ports {step_coil[0]}]  ;# STEP_BN
+
 ## 버튼·스위치는 비동기 입력이므로 타이밍 분석에서 제외
 set_false_path -from [get_ports {btn_* dip_*}]

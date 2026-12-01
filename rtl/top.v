@@ -10,7 +10,8 @@
 //                 채널은 1.5초마다 0~7 을 돈다. 우주 스테이지의 어둠은 패킷 상태 바이트 7:6 으로 보낸다
 //
 // 확장 출력: 1자리 7-세그먼트 = 스테이지 번호, 8자리 7-세그먼트 = 경과 시간(0.01초),
-//            텍스트 LCD = 떨어졌을 때 놀림 문구, 피에조 = 차지·점프 효과음
+//            텍스트 LCD = 떨어졌을 때 놀림 문구, 피에조 = 차지·점프 효과음,
+//            풀컬러 LED = 상황 색 (우주에서는 CDS 밝기 단계), 스텝 모터 = 높이 다이얼
 module top #(
     parameter integer CLK_HZ_OVERRIDE = 0,   // 0 이면 params.vh 의 CLK_HZ (시뮬레이션 단축용)
     // 보드 극성. 교재 확인 후 맞춘다.
@@ -41,6 +42,10 @@ module top #(
     output wire       lcd_e,
     output wire [7:0] lcd_d,
     output wire       piezo,
+    output wire [3:0] fled_r,        // 풀컬러 LED 1~4
+    output wire [3:0] fled_g,
+    output wire [3:0] fled_b,
+    output wire [3:0] step_coil,     // 스텝 모터 {A, B, /A, /B}
     output wire       adc_cs,        // AD7908 (CDS 조도 센서)
     output wire       adc_sclk,
     output wire       adc_din,
@@ -186,6 +191,16 @@ module top #(
         .clk(clk), .rst(rst), .tick_us(tick_us), .tick(tick_game),
         .fell(fell), .screen(screen), .cleared(state == 2'd3), .plain(ext_off),
         .lcd_rs(lcd_rs), .lcd_rw(lcd_rw), .lcd_e(lcd_e), .lcd_d(lcd_d));
+
+    // ---- 확장: 풀컬러 LED, 스텝 모터 ----
+    rgb_led #(.LIGHT_SCREEN(DARK_SCREEN), .ACTIVE_LOW(RGB_ACTIVE_LOW)) u_rgb (
+        .clk(clk), .rst(rst), .tick(tick_game), .state(state), .screen(screen), .charge(charge),
+        .land(land), .fell(fell), .light_level(light_lvl), .off(ext_off),
+        .led_r(fled_r), .led_g(fled_g), .led_b(fled_b));
+
+    step_dial #(.PX_PER_STEP(STEP_PX_PER_STEP), .STEP_US(STEP_US), .REVERSE(STEP_REVERSE)) u_step (
+        .clk(clk), .rst(rst), .tick_us(tick_us), .screen(screen), .y_px(gy[15:4]), .off(ext_off),
+        .coil(step_coil), .pos_steps());
 
     piezo_sfx u_piezo (
         .clk(clk), .rst(rst), .tick_us(tick_us), .tick(tick_game),

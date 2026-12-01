@@ -136,6 +136,51 @@ module tb_ext;
         .dark(dark), .cal_ch(cal_ch), .cal_val(cal_val), .light_val(light_val), .level(lvl));
     task set_light; input [7:0] x; begin vin[5] = x; repeat (2000) @(negedge clk); do_tick; do_tick; end endtask
 
+    // ================= rgb_led =================
+    reg  [1:0] g_state = 0, g_lvl = 0;
+    reg  [2:0] g_screen = 0;
+    reg  [5:0] g_charge = 0;
+    reg        g_land = 0, g_fell = 0, g_off = 0;
+    wire [3:0] fr, fg, fb;
+    rgb_led #(.LIGHT_SCREEN(2)) u_rgb (.clk(clk), .rst(rst), .tick(tick), .state(g_state), .screen(g_screen),
+        .charge(g_charge), .land(g_land), .fell(g_fell), .light_level(g_lvl), .off(g_off),
+        .led_r(fr), .led_g(fg), .led_b(fb));
+    // 16클록(PWM 한 주기) 동안 켜진 횟수 = 밝기 0~15. LED n 의 {r, g, b}
+    integer acc [0:11];
+    integer gi;
+    task measure; integer q, m; begin
+        for (m = 0; m < 12; m = m + 1) acc[m] = 0;
+        repeat (16) begin @(negedge clk);
+            for (q = 0; q < 4; q = q + 1) begin
+                acc[q*3] = acc[q*3] + fr[q]; acc[q*3+1] = acc[q*3+1] + fg[q]; acc[q*3+2] = acc[q*3+2] + fb[q];
+            end
+        end
+    end endtask
+    function integer rgb_of; input integer n; rgb_of = acc[n*3] * 256 + acc[n*3+1] * 16 + acc[n*3+2]; endfunction
+
+    // ================= step_dial =================
+    reg  [2:0] s_screen = 0;
+    reg  signed [11:0] s_y = 12'sd448;
+    reg        s_off = 0;
+    wire [3:0] coil;
+    wire [11:0] s_pos;
+    step_dial #(.PX_PER_STEP(4), .STEP_US(100)) u_step (.clk(clk), .rst(rst), .tick_us(1'b1),
+        .screen(s_screen), .y_px(s_y), .off(s_off), .coil(coil), .pos_steps(s_pos));
+    integer n_fwd = 0, n_rev = 0, bad_coil = 0;
+    reg [3:0] coil_d = 4'b1100;                  // 리셋 뒤의 위상 0
+    function [1:0] ph_of; input [3:0] c;
+        case (c) 4'b1100: ph_of = 0; 4'b0110: ph_of = 1; 4'b0011: ph_of = 2; default: ph_of = 3; endcase
+    endfunction
+    always @(posedge clk) begin
+        if (coil != 0 && coil != 4'b1100 && coil != 4'b0110 && coil != 4'b0011 && coil != 4'b1001) bad_coil = bad_coil + 1;
+        if (coil != 0 && coil_d != 0 && coil != coil_d) begin
+            if (ph_of(coil) == ph_of(coil_d) + 2'd1) n_fwd = n_fwd + 1;
+            else if (ph_of(coil) == ph_of(coil_d) - 2'd1) n_rev = n_rev + 1;
+            else bad_coil = bad_coil + 1;
+        end
+        if (coil != 0) coil_d <= coil;
+    end
+
     initial begin
         for (i = 0; i < 8; i = i + 1) vin[i] = 8'd10 + 8'd20 * i;
         repeat (4) @(negedge clk); rst = 0;
@@ -246,6 +291,45 @@ module tb_ext;
         expect_lines("  CHARGE  JUMP  ", "    STAGE 2     ");
         expect_eq("lcd: E pulse at least 2us", e_high_errors, 0);
         expect_eq("lcd: RW stays low", lcd_rw, 0);
+
+        // ---- 풀컬러 LED ----
+        g_screen = 0; do_tick; measure; expect_eq("rgb: forest idle = green", rgb_of(0), 'h0F0);
+        expect_eq("rgb: all four same", rgb_of(3), 'h0F0);
+        g_screen = 1; do_tick; measure; expect_eq("rgb: sky = blue", rgb_of(1), 'h04F);
+        g_state = 1; g_charge = 0;  do_tick; measure; expect_eq("rgb: charge 0 = yellow", rgb_of(0), 'hFF0);
+        g_charge = 63; do_tick; measure; expect_eq("rgb: charge 63 = red", rgb_of(0), 'hF00);
+        g_state = 2; g_land = 1; do_tick; g_land = 0; measure; expect_eq("rgb: land flash white", rgb_of(2), 'hFFF);
+        repeat (7) do_tick; measure; expect_eq("rgb: flash ends", rgb_of(2), 'h04F);
+        g_fell = 1; do_tick; g_fell = 0; gi = 0;
+        repeat (59) begin do_tick; measure; if (rgb_of(0) == 'hF00) gi = gi + 1; else expect_eq("rgb: fell blink is red or off", rgb_of(0), 0); end
+        expect_eq("rgb: fell blink red about half the time", gi > 20 && gi < 40, 1);
+        do_tick; measure; expect_eq("rgb: back to stage color", rgb_of(0), 'h04F);
+        g_screen = 2; g_state = 0; g_lvl = 1; do_tick; measure;
+        expect_eq("rgb: space level 1 -> LED1,2 white", {rgb_of(0) == 'hFFF, rgb_of(1) == 'hFFF, rgb_of(2) == 0, rgb_of(3) == 0}, 4'b1111);
+        g_lvl = 3; do_tick; measure; expect_eq("rgb: space level 3 -> all white", rgb_of(3), 'hFFF);
+        g_state = 3; do_tick; measure;
+        expect_eq("rgb: clear rainbow (LEDs differ)", rgb_of(0) != rgb_of(1) && rgb_of(1) != rgb_of(2), 1);
+        gi = rgb_of(0); repeat (6) do_tick; measure; expect_eq("rgb: rainbow moves", rgb_of(0) != gi, 1);
+        g_off = 1; do_tick; measure; expect_eq("rgb: off", rgb_of(0) + rgb_of(1) + rgb_of(2) + rgb_of(3), 0);
+
+        // ---- 스텝 모터: 높이 = 화면 x 480 + 464 - y, 4px 당 1스텝 ----
+        expect_eq("step: no move at power-up", n_fwd + n_rev, 0);
+        expect_eq("step: start pos = 16px / 4", s_pos, 4);
+        s_y = 12'sd248; repeat (60 * 100) @(negedge clk);          // 200px 위로 = 50스텝
+        expect_eq("step: up 200px = 50 steps forward", n_fwd, 50);
+        expect_eq("step: pos", s_pos, 54);
+        s_screen = 2; s_y = 12'sd100; repeat (300 * 100) @(negedge clk);
+        expect_eq("step: screen 2, y 100 -> 331", s_pos, 331);
+        expect_eq("step: no reverse steps while climbing", n_rev, 0);
+        s_screen = 0; s_y = 12'sd448; repeat (400 * 100) @(negedge clk);   // 추락: 되감기
+        expect_eq("step: fall rewinds to 4", s_pos, 4);
+        expect_eq("step: rewound as many as it climbed", n_rev, n_fwd);
+        expect_eq("step: only valid 2-phase patterns, one step at a time", bad_coil, 0);
+        expect_eq("step: coils still on right after moving", coil != 0, 1);
+        repeat (510_000) @(negedge clk);
+        expect_eq("step: coils released after 0.5s", coil, 0);
+        s_off = 1; s_y = 12'sd100; repeat (5000) @(negedge clk);
+        expect_eq("step: off -> no move", s_pos, 4);
 
         if (errors == 0) $display("PASS (%0d checks)", checks); else $display("FAILED: %0d errors", errors);
         $finish;
