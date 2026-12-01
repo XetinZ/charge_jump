@@ -57,7 +57,7 @@ module game_core #(
     localparam [2:0]   TOP_SCR = NSCR - 1;
 
     localparam [1:0] ST_IDLE = 2'd0, ST_CHARGE = 2'd1, ST_AIR = 2'd2, ST_CLEAR = 2'd3;
-    localparam [1:0] T_EMPTY = 2'd0, T_SOLID = 2'd1, T_GOAL = 2'd2;
+    localparam [1:0] T_EMPTY = 2'd0, T_SOLID = 2'd1, T_GOAL = 2'd2, T_ICE = 2'd3;
 
     // 갱신 단계
     localparam [4:0]
@@ -75,6 +75,7 @@ module game_core #(
     reg signed [11:0] vx, vy;         // 8.4
     reg signed [15:0] xn, yn;         // 이동 후보 위치
     reg        blk1;                  // 첫 번째 조회점이 막혔는가
+    reg        hard1;                 // 첫 번째 조회점이 보통 발판(얼음 아님)인가
     reg [7:0]  speed;                 // 4.4
     reg signed [13:0] sin_q;
 
@@ -107,19 +108,20 @@ module game_core #(
     reg  signed [11:0] lk_px, lk_py;
     wire signed [7:0]  lk_tx = lk_px[11:4];
     wire signed [7:0]  lk_ty = lk_py[11:4];
-    wire lk_xout  = (lk_tx < 0) || (lk_tx > 39);
+    // 화면 좌우는 이어져 있다: 왼쪽 밖은 오른쪽 끝 칸, 오른쪽 밖은 왼쪽 끝 칸
+    wire signed [7:0] lk_txw = (lk_tx < 0) ? lk_tx + 8'sd40 : (lk_tx > 39) ? lk_tx - 8'sd40 : lk_tx;
     wire lk_above = (lk_ty < 0);
     wire lk_below = (lk_ty > 29);
     wire [2:0] lk_scr  = lk_above ? screen + 3'd1 : lk_below ? screen - 3'd1 : screen;
     wire [7:0] lk_tyw  = lk_above ? lk_ty + 8'sd30 : lk_below ? lk_ty - 8'sd30 : lk_ty;
-    // 화면 좌우 밖, 맨 위 화면의 위, 맨 아래 화면의 아래는 막힘
-    wire lk_solid = lk_xout || (lk_above && screen == TOP_SCR) || (lk_below && screen == 3'd0);
+    // 맨 위 화면의 위, 맨 아래 화면의 아래는 막힘
+    wire lk_solid = (lk_above && screen == TOP_SCR) || (lk_below && screen == 3'd0);
     reg  lk_solid_q;
     always @(posedge clk) lk_solid_q <= lk_solid;
 
-    assign map_addr = {lk_scr, lk_tyw[4:0], lk_tx[5:0]};
+    assign map_addr = {lk_scr, lk_tyw[4:0], lk_txw[5:0]};
     wire [1:0] tile    = lk_solid_q ? T_SOLID : map_data;
-    wire       blocked = (tile == T_SOLID);
+    wire       blocked = (tile == T_SOLID) || (tile == T_ICE);     // 얼음도 막힌 타일이다
 
     // ---------------- 공유 곱셈기 (점프 순간 두 번) ----------------
     reg  signed [9:0]  mul_a;
@@ -132,6 +134,7 @@ module game_core #(
     wire signed [11:0] vx_neg = -vx;
     wire vx_pos = !vx[11] && (vx != 0);
     wire vy_pos = !vy[11] && (vy != 0);
+    wire vx_fast = (vx >= ICE_STOP) || (vx <= -ICE_STOP);          // 얼음에서 계속 미끄러질 만큼 빠른가
 
     always @(posedge clk) begin
         send       <= 1'b0;
@@ -276,13 +279,19 @@ module game_core #(
             end
             P_V2: begin
                 blk1   <= blocked;
+                hard1  <= (tile == T_SOLID);
                 lk_px  <= px + 12'sd15;
                 lk_ret <= P_V3;
                 phase  <= P_LK;
             end
             P_V3: begin
                 if (blk1 || blocked) begin
-                    if (vy_pos) begin                    // 착지
+                    if (vy_pos && !hard1 && tile != T_SOLID && vx_fast) begin
+                        // 얼음 위: 멈추지 않고 미끄러진다. 닿을 때마다 가로 속도가 조금씩 준다 (공중 상태 유지)
+                        y  <= {lk_ty - 8'sd1, 8'h00};
+                        vy <= 0;
+                        vx <= vx - (vx >>> ICE_SHIFT);
+                    end else if (vy_pos) begin           // 착지
                         y     <= {lk_ty - 8'sd1, 8'h00};
                         vx    <= 0;
                         vy    <= 0;
@@ -323,6 +332,9 @@ module game_core #(
                     y      <= y - SCREEN_H_SUB;
                     fell   <= 1'b1;
                 end
+                // 좌우 이어짐: 상자 중심이 화면 옆으로 나가면 반대쪽에서 나온다
+                if (px < -12'sd8)        x <= x + SCREEN_W_SUB;
+                else if (px >= 12'sd632) x <= x - SCREEN_W_SUB;
                 phase <= P_SEND;
             end
 

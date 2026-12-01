@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 COLS, ROWS, TILE, MAX_SCREENS = 40, 30, 16, 8
-CODE = {".": 0, "#": 1, "G": 2, "S": 0}
+CODE = {".": 0, "#": 1, "G": 2, "S": 0, "~": 3}      # ~ = 얼음 (미끄러지는 발판)
 ROOT = Path(__file__).resolve().parent.parent
 
 

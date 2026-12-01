@@ -10,6 +10,7 @@ module tb_collision;
     localparam integer T_NSCR = 2, T_SX = 32, T_SY = 448;
     `include "tb_harness.vh"
 
+    integer saw_wrap, slide, n_land;
     integer n, i, seed, vx_before, got_bounce, bounce_px, bounce_vx, hit_py, saw_up, saw_down, jump_at;
 
     task place_idle;
@@ -56,12 +57,42 @@ module tb_collision;
         expect_eq("wall(left): bounced", got_bounce, 1);
         expect_eq("wall(left): snapped to tile edge", bounce_px, 25 * 16);
 
-        // ---- 3. 화면 왼쪽 끝도 벽 ----
+        // ---- 3. 화면 좌우는 이어져 있다: 왼쪽으로 나가면 오른쪽에서 나온다 ----
         place_idle(0, 20, 448);
-        start_jump(30, 150);
-        fly_watch_bounce;
-        expect_eq("screen edge: bounced", got_bounce, 1);
-        expect_eq("screen edge: px = 0", bounce_px, 0);
+        start_jump(5, 135);
+        saw_wrap = 0; n = 0;
+        while (state == 2'd2 && n < 500) begin
+            do_tick; n = n + 1;
+            if (px - prev_px > 600) saw_wrap = 1;
+            if (px < -8 || px >= 632) begin errors = errors + 1; $display("  FAIL px out of range %0d", px); end
+            expect_eq("wrap: no bounce at the screen edge", bounce, 0);
+        end
+        expect_eq("wrap: left edge -> right side", saw_wrap, 1);
+        expect_eq("wrap: lands on the right part of the floor", px > 500 && py == 448, 1);
+        // 가장자리에 걸친 채로 서 있어도 침범이 없고(check_box), 다시 오른쪽으로 넘어갈 수 있다
+        place_idle(0, 620, 448);
+        start_jump(20, 60); fly(n);
+        expect_eq("wrap: right edge -> left side", px < 200 && py == 448, 1);
+
+        // ---- 3b. 얼음: 착지해도 미끄러지다가 멈춘다. 그동안은 공중 상태 ----
+        place_air(1, 31 * 16, 100, 48, 0);               // 화면 1 의 얼음(row 10, col 30~38) 위로 3px/프레임
+        n = 0; slide = 0; n_land = 0;
+        while (state == 2'd2 && n < 500) begin
+            do_tick; n = n + 1;
+            if (py == 144 && state == 2'd2) slide = slide + 1;
+            if (land) n_land = n_land + 1;
+        end
+        expect_eq("ice: slides for several frames", slide > 5, 1);
+        expect_eq("ice: stops on the ice", py, 144);
+        expect_eq("ice: moved right while sliding", px > 31 * 16 + 20, 1);
+        expect_eq("ice: land flag once, at the stop", n_land, 1);
+        expect_eq("ice: vx = 0 after stop", dut.vx, 0);
+        hit_py = px; repeat (5) do_tick;
+        expect_eq("ice: stays put after stop", px, hit_py);
+        place_air(1, 36 * 16, 100, 0, 0); fly(n);        // 가로 속도 없이 떨어지면 바로 선다
+        expect_eq("ice: no slide without vx", n < 20 && py == 144, 1);
+        place_air(1, 33 * 16, 100, 200, 0); fly(n);      // 빠르면 끝까지 미끄러져 떨어진다
+        expect_eq("ice: fast slide falls off the end", py != 144, 1);
 
         // ---- 4. 천장 (슬래브 아랫면 = row 26 윗변) ----
         place_idle(0, 28 * 16, 448);

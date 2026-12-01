@@ -72,9 +72,18 @@ def load_assets(pg):
     names = ([f"bg{i}" for i in range(3)] + [f"tile{i}" for i in range(3)] + ["goal"] +
              [f"hero_{n}" for n in ("idle", "charge", "rise", "fall", "land", "win")])
     try:
-        return {n: pg.image.load(str(ASSET_DIR / f"{n}.png")).convert_alpha() for n in names}
+        assets = {n: pg.image.load(str(ASSET_DIR / f"{n}.png")).convert_alpha() for n in names}
     except (FileNotFoundError, pg.error):
         return None
+    try:                                            # 얼음 타일 그림이 없으면 구름 타일을 푸르게 바꿔 쓴다
+        assets["ice"] = pg.image.load(str(ASSET_DIR / "ice.png")).convert_alpha()
+    except (FileNotFoundError, pg.error):
+        ice = assets["tile1"].copy()
+        ice.fill((150, 215, 255, 255), special_flags=pg.BLEND_RGBA_MULT)
+        ice.fill((40, 60, 80, 0), special_flags=pg.BLEND_RGBA_ADD)
+        pg.draw.line(ice, (235, 250, 255), (0, 0), (ice.get_width() - 1, 0))
+        assets["ice"] = ice
+    return assets
 
 
 def draw_map(pg, surf, rows, tile, assets=None, index=0):
@@ -91,6 +100,12 @@ def draw_map(pg, surf, rows, tile, assets=None, index=0):
                 else:
                     pg.draw.rect(surf, WALL, r)
                     pg.draw.line(surf, WALL_EDGE, r.topleft, (r.right - 1, r.top))
+            elif ch == "~":                         # 얼음 (미끄러지는 발판)
+                if assets:
+                    surf.blit(assets["ice"], r.topleft)
+                else:
+                    pg.draw.rect(surf, (150, 215, 255), r)
+                    pg.draw.line(surf, (235, 250, 255), r.topleft, (r.right - 1, r.top))
             elif ch == "G":
                 if assets:
                     surf.blit(assets["goal"], r.topleft)
@@ -214,9 +229,14 @@ def main():
                 pose = ("win" if state == 3 else "charge" if state == 1 else
                         ("rise" if rising else "fall") if state == 2 else
                         "land" if land_left else "idle")
-                canvas.blit(hero[(pose, left)], (x + tile // 2 - HERO_SIZE // 2, y + tile - HERO_SIZE))
+                img, hx, hy = hero[(pose, left)], x + tile // 2 - HERO_SIZE // 2, y + tile - HERO_SIZE
             else:
-                canvas.blit(sprite_l if left else sprite_r, (x, y))
+                img, hx, hy = (sprite_l if left else sprite_r), x, y
+            # 화면 좌우가 이어져 있으므로 가장자리에 걸치면 반대쪽에도 그린다
+            canvas.set_clip(pg.Rect(0, 0, w, h))
+            for ox in (0, -w, w):
+                canvas.blit(img, (hx + ox, hy))
+            canvas.set_clip(None)
 
             # 각도 화살표 (표시용 삼각함수. 게임 결과와 무관)
             if ui_angle and state in (0, 1):
@@ -224,8 +244,11 @@ def main():
                 length = 22 + charge // 2
                 rad = math.radians(angle)
                 ex, ey = cx + length * math.cos(rad), cy - length * math.sin(rad)
-                pg.draw.line(canvas, ARROW, (cx, cy), (ex, ey), 2)
-                pg.draw.circle(canvas, ARROW, (int(ex), int(ey)), 3)
+                canvas.set_clip(pg.Rect(0, 0, w, h))
+                for ox in (0, -w, w):
+                    pg.draw.line(canvas, ARROW, (cx + ox, cy), (ex + ox, ey), 2)
+                    pg.draw.circle(canvas, ARROW, (int(ex) + ox, int(ey)), 3)
+                canvas.set_clip(None)
 
             # 어둠 (FPGA 가 정한 단계를 그대로 그린다)
             if dark:

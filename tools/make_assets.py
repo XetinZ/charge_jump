@@ -5,6 +5,7 @@ r"""ChatGPT 로 만든 원본 그림(pc\assets\src) → 뷰어용 그림(pc\asse
   src\bg_forest.png, src\bg_sky.png, src\bg_space.png   배경 (4:3)
 
 출력: bg0~2.png (640x480, 화면 0 숲 / 1 하늘 / 2 우주), tile0~2.png, goal.png (16x16),
+      ice.png (src\ice.png 가 있을 때, 16x16),
       hero_idle/charge/rise/fall/land/win.png (24x24, 발밑 가운데 기준), preview.png (확인용 모음)
 
 사용:  py tools\make_assets.py          (pip install pillow numpy)
@@ -106,6 +107,18 @@ def make_tiles(src, dst):
     return out
 
 
+def make_ice(src, dst):
+    """src\\ice.png (마젠타 배경의 얼음 타일 한 개)가 있으면 ice.png 로. 없으면 뷰어가 구름 타일을 푸르게 바꿔 쓴다."""
+    if not (src / "ice.png").exists():
+        return False
+    img = Image.open(src / "ice.png")
+    box = inset_box(img, split_items(img, 1)[0])
+    a = np.asarray(cut_rgba(img, box)).copy()
+    a[..., 3] = 255
+    shrink(Image.fromarray(a, "RGBA"), (TILE, TILE), colors=24).save(dst / "ice.png")
+    return True
+
+
 def make_sprites(src, dst):
     img = Image.open(src / "sprites.png")
     boxes = split_items(img, 6)
@@ -167,6 +180,7 @@ def main():
     tiles = make_tiles(src, dst)
     sprites = make_sprites(src, dst)
     bgs = make_backgrounds(src, dst)
+    print("얼음 타일: " + ("ice.png 저장" if make_ice(src, dst) else "src\\ice.png 없음 (뷰어가 구름 타일을 푸르게 바꿔 씀)"))
     preview(bgs, tiles, sprites, dst / "preview.png")
     print(f"{dst} 에 배경 3장, 타일 4개, 캐릭터 {len(sprites)}동작, preview.png 저장")
 

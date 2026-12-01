@@ -37,7 +37,7 @@ wire signed [11:0] px = gx[15:4];
 wire signed [11:0] py = gy[15:4];
 
 integer frame = 0, errors = 0, checks = 0;
-integer max_dx = 0, max_dy = 0;
+integer max_dx = 0, max_dy = 0, dxw;
 integer prev_px, prev_py, prev_scr, prev_state;
 
 // ---- 검사용 기준: 픽셀 (qx, qy) 가 막힌 타일인가 (명세 5장의 화면 밖 규칙 포함) ----
@@ -50,8 +50,9 @@ function is_solid;
         ss = s;
         if (ty < 0)       begin ss = s + 1; ty = ty + 30; end
         else if (ty > 29) begin ss = s - 1; ty = ty - 30; end
-        if (tx < 0 || tx > 39 || ss < 0 || ss >= dut.NSCR) is_solid = 1;
-        else is_solid = (u_map.mem[(ss << 11) | (ty << 6) | tx] == 2'd1);
+        if (tx < 0) tx = tx + 40; else if (tx > 39) tx = tx - 40;      // 좌우 이어짐
+        if (ss < 0 || ss >= dut.NSCR) is_solid = 1;
+        else is_solid = (u_map.mem[(ss << 11) | (ty << 6) | tx] == 2'd1) || (u_map.mem[(ss << 11) | (ty << 6) | tx] == 2'd3);
     end
 endfunction
 
@@ -88,8 +89,10 @@ task do_tick;
         frame = frame + 1;
         check_box;
         if (screen == prev_scr && prev_state == 2) begin
-            if (px - prev_px > max_dx) max_dx = px - prev_px;
-            if (prev_px - px > max_dx) max_dx = prev_px - px;
+            dxw = px - prev_px;
+            if (dxw > 320) dxw = dxw - 640; else if (dxw < -320) dxw = dxw + 640;   // 좌우로 넘어간 프레임
+            if (dxw > max_dx) max_dx = dxw;
+            if (-dxw > max_dx) max_dx = -dxw;
             if (py - prev_py > max_dy) max_dy = py - prev_py;
             if (prev_py - py > max_dy) max_dy = prev_py - py;
         end

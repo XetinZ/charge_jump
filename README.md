@@ -76,12 +76,19 @@ DIP_SW6 을 올리면 피에조·7-세그먼트가 꺼지고 LCD 는 평소 문�
 보드에서 확인할 것: 8자리 숫자가 좌우로 뒤집혀 나오면 `params.vh` 의 `SEG_S0_IS_LEFT` 를 0 으로.
 텍스트 LCD 는 실습 자료가 없어 HD44780 8비트 방식으로 가정했다.
 
-## 맵을 고쳤을 때
+## 맵 규칙과 고쳤을 때
+
+맵 문자: `.` 빈칸, `#` 발판, `~` 얼음(착지해도 미끄러지다 멈춘다. 멈춰야 다시 차지 가능), `G` 목표, `S` 시작.
+화면 좌우는 이어져 있다. 왼쪽으로 나가면 오른쪽에서, 오른쪽으로 나가면 왼쪽에서 나온다 (벽 없음).
+지금 맵은 숲 = 기본 + 좌우 넘어가기, 하늘 = 얼음 + 좌우 넘어가기, 우주 = 벽 튕김 + 좌우 넘어가기 + 어둠.
 
 ```
-py tools\make_map.py          # rtl/map.mem, pc/map.json, params.vh 의 시작 위치 갱신
+py tools\make_map.py        # rtl/map.mem, pc/map.json, params.vh 의 시작·스테이지 위치 갱신
+python tools/find_route.py  # 클리어 경로를 다시 찾아 sim/route.vh 갱신 (iverilog 필요, 몇 분 걸림)
 ```
-맵이나 물리 상수를 바꾸면 `sim/tb_play.v` 의 점프 경로도 다시 잡아야 한다.
+`find_route.py` 는 RTL 을 시뮬레이션해 발판 사이의 점프를 모두 해 보고 가장 짧은 경로를 고른다.
+경로마다 여유(차지 ±4, 각도 ±5 를 틀려도 되는 정도)와, 벽 튕김·좌우 넘어가기 없이 깰 수 있는지도 알려준다.
+`tb_play` 는 이 경로(`sim/route.vh`)를 그대로 따라 한다. 얼음 미끄러짐은 `params.vh` 의 `ICE_SHIFT` 로 조절한다.
 
 ## 시뮬레이션
 
@@ -92,7 +99,7 @@ py tools\make_map.py          # rtl/map.mem, pc/map.json, params.vh 의 시작 �
 | `tb_periph` | 버튼 떨림 제거, LED 게이지, 서보 펄스 폭, 틱 주기 |
 | `tb_ext` | 확장 기능: 8자리 시간 표시와 보정 표시, 피에조 음 높이, LCD 초기화와 문구, AD7908 읽기와 어둠 단계 (`ad7908_model.v`), 풀컬러 LED 색, 스텝 모터 스텝 수와 방향 |
 | `tb_physics` | 각도 버튼, 차지, 평지 점프의 최고 높이·착지 프레임 (손 계산값) |
-| `tb_collision` | 벽·천장·모서리·1칸 틈·무작위 점프 400회, 화면 전환, 클리어 |
+| `tb_collision` | 벽·천장·모서리·1칸 틈·좌우 넘어가기·얼음·무작위 점프 400회, 화면 전환, 클리어 |
 | `tb_play` | 실제 맵을 시작부터 클리어까지 3회 연속 |
 | `tb_top` | 버튼 핀 → UART 핀 전체 경로 (보드와 같은 1MHz, 19200bps) |
 
@@ -104,7 +111,7 @@ Icarus Verilog: `sim/run_iverilog.sh`.
 
 ## 그림 (에셋)
 
-ChatGPT 로 만든 원본은 `pc\assets\src` 에 둔다 (`sprites.png`, `tiles.png`, `bg_forest.png`, `bg_sky.png`, `bg_space.png`).
+ChatGPT 로 만든 원본은 `pc\assets\src` 에 둔다 (`sprites.png`, `tiles.png`, `ice.png`(선택), `bg_forest.png`, `bg_sky.png`, `bg_space.png`).
 `py -m pip install pillow numpy` 후 `py tools\make_assets.py` 를 실행하면 뷰어용 그림(배경 640x480, 타일 16x16,
 캐릭터 24x24 여섯 동작)과 확인용 `preview.png` 가 `pc\assets` 에 생긴다. 그림이 없으면 뷰어는 도형으로 그린다.
 캐릭터 동작은 FPGA 가 보낸 비트로만 고른다: 차지(상태 1), 상승/낙하(공중 + 패킷 6번 바이트 비트 3), 착지(착지 비트 후 8프레임), 승리(클리어).

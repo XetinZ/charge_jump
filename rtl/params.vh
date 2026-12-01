@@ -51,6 +51,11 @@ localparam integer LIGHT_HYST  = 6;
 
 // ---- 화면 ----
 localparam integer SCREEN_H_SUB = 480 * 16;   // 화면 높이 (소수 4비트 단위)
+localparam integer SCREEN_W_SUB = 640 * 16;   // 화면 너비. 좌우가 이어져 있어 옆으로 나가면 반대쪽에서 나온다
+
+// ---- 얼음 타일 ----
+localparam integer ICE_SHIFT = 2;             // 얼음에 닿을 때마다 vx 를 1/2^n 만큼 줄인다 (클수록 오래 미끄러짐)
+localparam signed [11:0] ICE_STOP = 12'sd8;   // |vx| 가 이 값(0.5 px/프레임) 미만이면 멈춘다
 
 // >>> make_map.py 가 생성하는 구간 (손으로 고치지 않는다)
 localparam integer NUM_SCREENS  = 3;
@@ -58,6 +63,6 @@ localparam integer START_SCREEN = 0;
 localparam integer START_X      = 80;
 localparam integer START_Y      = 448;
 // 스테이지별 디버그 이동 위치 (12비트씩, 화면 7 ... 화면 0)
-localparam [95:0] SPAWN_X = {12'd80, 12'd80, 12'd80, 12'd80, 12'd80, 12'd208, 12'd432, 12'd80};
-localparam [95:0] SPAWN_Y = {12'd448, 12'd448, 12'd448, 12'd448, 12'd448, 12'd448, 12'd448, 12'd448};
+localparam [95:0] SPAWN_X = {12'd80, 12'd80, 12'd80, 12'd80, 12'd80, 12'd272, 12'd336, 12'd80};
+localparam [95:0] SPAWN_Y = {12'd448, 12'd448, 12'd448, 12'd448, 12'd448, 12'd416, 12'd416, 12'd448};
 // <<< make_map.py
