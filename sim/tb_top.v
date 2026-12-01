@@ -9,7 +9,9 @@ module tb_top;
     always #5 clk = ~clk;
 
     reg btn_charge = 0, btn_left = 0, btn_right = 0, btn_reset = 0, dip_trig = 0, dip_test = 1;
-    reg dip_uart_sel = 0, dip_uart_port = 0, dip_probe = 0;
+    reg [2:0] dip_ui = 0;
+    reg dip_stage = 0;
+    localparam [1:0] uart_idx = 0;               // params.vh 의 UART_PIN (A3)
     wire [7:0] led;
     wire servo;
     wire uart_a3, uart_a5, uart_f6, uart_c6;
@@ -25,7 +27,6 @@ module tb_top;
     pullup (uart_f6);
     pullup (uart_c6);
     wire [3:0] pins = {uart_c6, uart_f6, uart_a5, uart_a3};
-    wire [1:0] uart_idx = {dip_uart_port, dip_uart_sel};   // 0 A3, 1 A5, 2 F6, 3 C6
     // 수신기는 FPGA 가 고른 송신 핀을 본다
     wire txd = pins[uart_idx];
     // 고르지 않은 핀이 0 으로 내려간 횟수 (FPGA 가 구동하면 안 됨, 0 이어야 함)
@@ -38,7 +39,7 @@ module tb_top;
     top #(.CLK_HZ_OVERRIDE(F)) dut (
         .clk(clk), .btn_charge(btn_charge), .btn_left(btn_left), .btn_right(btn_right),
         .btn_reset(btn_reset), .dip_trig(dip_trig), .dip_test(dip_test),
-        .dip_uart_sel(dip_uart_sel), .dip_uart_port(dip_uart_port), .dip_probe(dip_probe),
+        .dip_ui_angle(dip_ui[0]), .dip_ui_charge(dip_ui[1]), .dip_ui_hud(dip_ui[2]), .dip_stage(dip_stage),
         .dip_ext_off(1'b0), .dip_cal(1'b0), .seg(), .ar_seg(), .ar_sel(), .lcd_rs(), .lcd_rw(), .lcd_e(), .lcd_d(), .piezo(),
         .adc_cs(), .adc_sclk(), .adc_din(), .adc_dout(1'b0),
         .led(led), .servo(servo),
@@ -173,30 +174,20 @@ module tb_top;
         pk0 = npkt; #(10 * (F / 60) * 10);               // 10 프레임 (클록 주기 10ns)
         expect_eq("one packet per frame", (npkt - pk0) >= 9 && (npkt - pk0) <= 11, 1);
 
-        // ---- 8. UART 핀 선택: 기본(A3) 다음 A5, F6, C6 순서로 바꿔 가며 패킷이 그 핀으로만 나가는지 ----
-        for (ps = 1; ps < 4; ps = ps + 1) begin
-            wait (!dut.u_pkt.busy);
-            {dip_uart_port, dip_uart_sel} = ps;
-            #(10 * 20);
-            pk0 = npkt; wait_pkts(3);
-            expect_eq("selected pin carries packets", npkt - pk0, 3);
-        end
-        expect_eq("pin select: no bad packets", nbad, 0);
-        expect_eq("pin select: other pins never driven", other_low, 0);
+        // ---- 8. 송신은 A3 로만, 나머지 핀은 구동하지 않는다 ----
+        expect_eq("other uart pins never driven", other_low, 0);
 
-        // ---- 9. 확인 모드: 네 핀 모두 High-Z, PC 신호가 들어오는 핀(A5)의 LED 만 켜짐 ----
-        wait (!dut.u_pkt.busy);
-        {dip_uart_port, dip_uart_sel} = 0;
-        dip_probe = 1; #(10 * (F / 4));                  // 0.25초: 앞 단계 송신의 LED 표시가 꺼지기를 기다림
-        expect_eq("probe: FPGA drives no pin", dut.drive, 0);
-        expect_eq("probe: LED5-8 = all pins idle high", led[7:4], 4'b1111);
-        expect_eq("probe: no activity before PC sends", led[3:0], 0);
-        pc_en = 4'b0010;                                 // PC 가 9핀 시리얼로 보냄 → A5
-        repeat (20) begin pc_drv = 0; #(10 * 52); pc_drv = 1; #(10 * 52); end
-        expect_eq("probe: only LED2 (A5) on", led[3:0], 4'b0010);
-        #(10 * (F / 5) + 10 * 1000);
-        expect_eq("probe: LED2 off after 0.2s idle", led[3:0], 0);
-        pc_en = 0; dip_probe = 0;
+        // ---- 9. 디버그 스위치: 표시 비트(6번 바이트 6:4)와 스테이지 이동 ----
+        expect_eq("ui bits default 0", p_screen[6:4], 0);
+        dip_ui = 3'b101; wait_pkts(2);
+        expect_eq("ui bits follow DIP 3-5", p_screen[6:4], 3'b101);
+        dip_ui = 0; dip_stage = 1; #(10 * 30);
+        btn_reset = 1; wait_pkts(3); btn_reset = 0; wait_pkts(2);
+        expect_eq("stage switch: reset goes to stage 2", p_screen[2:0], 1);
+        expect_eq("stage switch: idle", p_status[1:0], 0);
+        dip_stage = 0; #(10 * 30);
+        btn_reset = 1; wait_pkts(3); btn_reset = 0; wait_pkts(2);
+        expect_eq("normal reset: back to stage 1", p_screen[2:0], 0);
 
         if (errors == 0) $display("PASS (%0d checks, %0d packets)", checks, npkt);
         else             $display("FAILED: %0d errors", errors);

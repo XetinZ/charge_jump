@@ -59,6 +59,26 @@ def check(screens):
     return starts[0]
 
 
+def spawns(screens, start):
+    """화면마다 설 수 있는 자리 하나 (디버그용 스테이지 이동). 시작 화면은 S, 나머지는 가장 아래 발판의 가운데."""
+    out = []
+    for s, rows in enumerate(screens):
+        pos = None
+        if s == start[0]:
+            pos = (start[2] * TILE, start[1] * TILE)
+        else:
+            for ty in range(ROWS - 1, 0, -1):
+                run = [tx for tx in range(COLS) if rows[ty][tx] == "#" and rows[ty - 1][tx] == "."]
+                if run:
+                    first = [tx for tx in run if tx - run[0] == run.index(tx)]      # 맨 왼쪽 연속 구간
+                    pos = (first[len(first) // 2] * TILE, (ty - 1) * TILE)
+                    break
+        if pos is None:
+            sys.exit(f"오류: screen{s} 에 설 수 있는 발판이 없습니다")
+        out.append(pos)
+    return out
+
+
 def write_mem(screens, path: Path):
     # addr = {screen[2:0], ty[4:0], tx[5:0]}, 안 쓰는 주소는 1(막힘)
     mem = [1] * (1 << 14)
@@ -79,12 +99,17 @@ def write_json(screens, start, path: Path):
 
 def write_params(screens, start, path: Path):
     s, ty, tx = start
+    sp = spawns(screens, start)
+    sp = sp + [sp[s]] * (MAX_SCREENS - len(sp))
     block = (
         "// >>> make_map.py 가 생성하는 구간 (손으로 고치지 않는다)\n"
         f"localparam integer NUM_SCREENS  = {len(screens)};\n"
         f"localparam integer START_SCREEN = {s};\n"
         f"localparam integer START_X      = {tx * TILE};\n"
         f"localparam integer START_Y      = {ty * TILE};\n"
+        "// 스테이지별 디버그 이동 위치 (12비트씩, 화면 7 ... 화면 0)\n"
+        f"localparam [95:0] SPAWN_X = {{{', '.join(f"12'd{p[0]}" for p in reversed(sp))}}};\n"
+        f"localparam [95:0] SPAWN_Y = {{{', '.join(f"12'd{p[1]}" for p in reversed(sp))}}};\n"
         "// <<< make_map.py")
     text = path.read_text(encoding="utf-8")
     new, n = re.subn(r"// >>> make_map\.py.*?// <<< make_map\.py", lambda m: block, text, flags=re.S)

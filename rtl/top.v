@@ -1,15 +1,10 @@
 // top.v — 핀 연결, 모듈 배선, 딥 스위치 옵션.
 //   dip_trig : 0 = ROM 표, 1 = 테일러 급수
 //   dip_test : 1 = 고정 값 패킷을 매 프레임 송신 (통신 시험용, 명세 8장)
-//   UART 송신 핀은 딥 스위치 두 개로 고른다. 고르지 않은 핀은 모두 입력(High-Z)이다.
-//     dip_uart_port dip_uart_sel   송신 핀
-//          0            0          A3 (UART_TXD1, 9핀 시리얼 단자)   ← 기본
-//          0            1          A5 (UART_RXD1, 9핀 시리얼 단자)
-//          1            0          F6 (USB_TXD0, USB 시리얼)
-//          1            1          C6 (USB_RXD0, USB 시리얼)
-//   dip_probe : 1 = UART 핀 확인 모드. 네 핀 모두 입력으로 두고(아무것도 구동하지 않음) LED 로 보여준다.
-//     LED1~4 = A3, A5, F6, C6 에서 신호 변화가 있으면 0.2초 켜짐,  LED5~8 = 같은 순서로 현재 레벨
-//     PC 가 보내는 동안 켜지는 핀이 PC → FPGA 방향이다. FPGA 는 같은 단자의 다른 핀으로 보내야 한다.
+//   dip_ui_angle / dip_ui_charge / dip_ui_hud : 디버그용 뷰어 표시. 1 = 각도 화살표 / 차지 게이지 / 정보줄을 화면에 그린다
+//     기본(0)은 화면에 아무 정보도 없고 서보(각도), LED(차지), 7-세그먼트(스테이지·시간)로만 알 수 있다
+//   dip_stage : 1 = 디버그용 스테이지 이동. 리셋 버튼(키패드 4)이 다음 스테이지의 발판 위로 보낸다 (3 다음은 1)
+//   UART 송신 핀과 핀 확인 모드는 params.vh 의 UART_PIN, UART_PROBE 로 정한다 (기본 A3)
 //   dip_ext_off : 1 = 확장 기능 끔 (피에조 무음, 7-세그먼트 꺼짐, LCD 는 평소 문구만, 우주 어둠 없음)
 //   dip_cal     : 1 = CDS 보정 표시. 8자리 7-세그먼트에 [ADC 채널] . . [밝기 단계] . [값 3자리]
 //                 채널은 1.5초마다 0~7 을 돈다. 우주 스테이지의 어둠은 패킷 상태 바이트 7:6 으로 보낸다
@@ -30,9 +25,10 @@ module top #(
     input  wire       btn_reset,
     input  wire       dip_trig,
     input  wire       dip_test,
-    input  wire       dip_uart_sel,
-    input  wire       dip_uart_port,
-    input  wire       dip_probe,
+    input  wire       dip_ui_angle,
+    input  wire       dip_ui_charge,
+    input  wire       dip_ui_hud,
+    input  wire       dip_stage,
     input  wire       dip_ext_off,
     input  wire       dip_cal,
     output wire [7:0] led,
@@ -82,22 +78,26 @@ module top #(
         .clk(clk), .rst(rst), .in(btn_reset ^ btn_inv), .level(), .rise(rs_rise), .fall());
 
     // 딥 스위치는 2단 동기화만 한다
-    reg [1:0] trig_s, test_s, sel_s, port_s, probe_s, ext_s, cal_s;
+    reg [1:0] trig_s, test_s, uia_s, uic_s, uih_s, stg_s, ext_s, cal_s;
     always @(posedge clk) begin
         trig_s  <= {trig_s[0],  dip_trig     ^ dip_inv};
         test_s  <= {test_s[0],  dip_test     ^ dip_inv};
-        sel_s   <= {sel_s[0],   dip_uart_sel ^ dip_inv};
-        port_s  <= {port_s[0],  dip_uart_port ^ dip_inv};
-        probe_s <= {probe_s[0], dip_probe    ^ dip_inv};
+        uia_s   <= {uia_s[0],   dip_ui_angle  ^ dip_inv};
+        uic_s   <= {uic_s[0],   dip_ui_charge ^ dip_inv};
+        uih_s   <= {uih_s[0],   dip_ui_hud    ^ dip_inv};
+        stg_s   <= {stg_s[0],   dip_stage     ^ dip_inv};
         ext_s   <= {ext_s[0],   dip_ext_off  ^ dip_inv};
         cal_s   <= {cal_s[0],   dip_cal      ^ dip_inv};
     end
     wire trig_mode  = trig_s[1];
     wire test_mode  = test_s[1];
-    wire [1:0] uart_idx = {port_s[1], sel_s[1]};      // 0 A3, 1 A5, 2 F6, 3 C6
-    wire probe_mode = probe_s[1];
+    wire [2:0] ui         = {uih_s[1], uic_s[1], uia_s[1]};
+    wire       dbg_stage  = stg_s[1];
+    wire [1:0] uart_idx   = UART_PIN;                 // 0 A3, 1 A5, 2 F6, 3 C6
+    wire       probe_mode = (UART_PROBE != 0);
     wire ext_off    = ext_s[1];
     wire cal_mode   = cal_s[1];
+    wire rs_clear   = rs_rise && !dbg_stage;          // 스테이지 이동 중에는 시간을 지우지 않는다
 
     // CDS 조도 센서 (아래 확장 부분에서 연결)
     wire [1:0] dark;
@@ -124,7 +124,7 @@ module top #(
         .btn_charge(c_lv), .btn_charge_rise(c_rise),
         .btn_left(l_lv),   .btn_left_rise(l_rise),
         .btn_right(r_lv),  .btn_right_rise(r_rise),
-        .btn_reset_rise(rs_rise),
+        .btn_reset_rise(rs_rise), .dbg_stage(dbg_stage),
         .map_addr(map_addr), .map_data(map_data),
         .trig_start(trig_start), .trig_sin(trig_sin), .trig_cos(trig_cos), .trig_done(trig_done),
         .x(gx), .y(gy), .screen(screen), .charge(charge), .angle(angle),
@@ -165,11 +165,11 @@ module top #(
     // ---- 확장: 경과 시간 (8자리 7-세그먼트). 첫 차지부터 세고 클리어에서 멈춘다. 리셋 버튼으로 0 ----
     reg timing;
     always @(posedge clk) begin
-        if (rst || rs_rise)      timing <= 1'b0;
+        if (rst || rs_clear)     timing <= 1'b0;
         else if (state == 2'd1)  timing <= 1'b1;
     end
     seg_timer #(.CLK_HZ(F_CLK), .S0_IS_LEFT(SEG_S0_IS_LEFT)) u_timer (
-        .clk(clk), .rst(rst), .run(timing && state != 2'd3), .clear(rs_rise), .off(ext_off && !cal_mode),
+        .clk(clk), .rst(rst), .run(timing && state != 2'd3), .clear(rs_clear), .off(ext_off && !cal_mode),
         .cal(cal_mode), .cal_ch(cal_ch), .cal_lvl(light_lvl), .cal_val(cal_val),
         .ar_seg(ar_seg), .ar_sel(ar_sel));
 
@@ -203,6 +203,7 @@ module top #(
         .y_px  (test_mode ? 16'sd240  : {{4{gy[15]}}, gy[15:4]}),
         .screen(test_mode ? 3'd0      : screen),
         .rising(test_mode ? 1'b0      : rising),
+        .ui    (ui),
         .charge(test_mode ? 6'd32     : charge),
         .angle (test_mode ? 8'd45     : angle),
         .status(test_mode ? 8'h01     : status),

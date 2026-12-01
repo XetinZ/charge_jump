@@ -1,12 +1,8 @@
 r"""UART 핀 확인용: PC 에서 보드 쪽으로 0x55 를 계속 보낸다.
 
-보드에서 DIP_SW4 를 올린 상태(확인 모드)로 실행한다. PC 신호가 들어오는 핀의 LED 가 켜진다.
-    9핀 시리얼 단자 (DIP_SW5 내림)
-        LED1 켜짐 → A3 가 PC → FPGA 방향 → FPGA 는 A5 로 보낸다 (DIP_SW3 올림)
-        LED2 켜짐 → A5 가 PC → FPGA 방향 → FPGA 는 A3 로 보낸다 (DIP_SW3 내림)
-    USB 시리얼 (DIP_SW5 올림)
-        LED3 켜짐 → F6 이 PC → FPGA 방향 → FPGA 는 C6 으로 보낸다 (DIP_SW3 올림)
-        LED4 켜짐 → C6 이 PC → FPGA 방향 → FPGA 는 F6 으로 보낸다 (DIP_SW3 내림)
+params.vh 의 UART_PROBE 를 1 로 빌드해 올린 상태(확인 모드)로 실행한다. PC 신호가 들어오는 핀의 LED 가 켜진다.
+    LED1 = A3, LED2 = A5 (9핀 시리얼 단자),  LED3 = F6, LED4 = C6 (USB 시리얼)
+FPGA 는 같은 단자의 다른 핀으로 보내야 한다. 그 핀 번호를 params.vh 의 UART_PIN 에 적고 UART_PROBE 를 0 으로 되돌린다.
 뷰어와 같은 포트를 쓰므로 뷰어는 끄고 실행한다.
 
 사용:  py pc\uart_probe.py COM5

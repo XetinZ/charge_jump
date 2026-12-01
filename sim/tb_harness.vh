@@ -6,7 +6,7 @@ reg clk = 0, rst = 1, tick = 0;
 always #5 clk = ~clk;
 
 reg b_c = 0, b_l = 0, b_r = 0;
-reg b_c_rise = 0, b_l_rise = 0, b_r_rise = 0, b_rs_rise = 0;
+reg b_c_rise = 0, b_l_rise = 0, b_r_rise = 0, b_rs_rise = 0, b_dbg = 0;
 
 wire [13:0] map_addr;
 wire [1:0]  map_data;
@@ -27,7 +27,7 @@ game_core #(.OV_NUM_SCREENS(T_NSCR), .OV_START_SCREEN(0), .OV_START_X(T_SX), .OV
     .btn_charge(b_c), .btn_charge_rise(b_c_rise),
     .btn_left(b_l),   .btn_left_rise(b_l_rise),
     .btn_right(b_r),  .btn_right_rise(b_r_rise),
-    .btn_reset_rise(b_rs_rise),
+    .btn_reset_rise(b_rs_rise), .dbg_stage(b_dbg),
     .map_addr(map_addr), .map_data(map_data),
     .trig_start(trig_start), .trig_sin(trig_sin), .trig_cos(trig_cos), .trig_done(trig_done),
     .x(gx), .y(gy), .screen(screen), .charge(charge), .angle(angle),

@@ -18,11 +18,12 @@ set_property -dict {PACKAGE_PIN N1 IOSTANDARD LVCMOS33} [get_ports btn_reset]   
 ## ---- 딥 스위치: 위로 올리면 High (2주차 자료) ----
 set_property -dict {PACKAGE_PIN Y1 IOSTANDARD LVCMOS33} [get_ports dip_trig]    ;# DIP_SW1: 0 ROM / 1 테일러
 set_property -dict {PACKAGE_PIN W3 IOSTANDARD LVCMOS33} [get_ports dip_test]    ;# DIP_SW2: 1 고정 패킷
-set_property -dict {PACKAGE_PIN U2 IOSTANDARD LVCMOS33} [get_ports dip_uart_sel]  ;# DIP_SW3: 단자 안의 핀 0 TXD쪽 / 1 RXD쪽
-set_property -dict {PACKAGE_PIN T1 IOSTANDARD LVCMOS33} [get_ports dip_probe]     ;# DIP_SW4: 1 UART 핀 확인 모드
-set_property -dict {PACKAGE_PIN W4 IOSTANDARD LVCMOS33} [get_ports dip_uart_port] ;# DIP_SW5: 단자 0 9핀 시리얼 / 1 USB
+set_property -dict {PACKAGE_PIN U2 IOSTANDARD LVCMOS33} [get_ports dip_ui_angle]  ;# DIP_SW3: 1 화면에 각도 화살표 (디버그)
+set_property -dict {PACKAGE_PIN T1 IOSTANDARD LVCMOS33} [get_ports dip_ui_charge] ;# DIP_SW4: 1 화면에 차지 게이지 (디버그)
+set_property -dict {PACKAGE_PIN W4 IOSTANDARD LVCMOS33} [get_ports dip_ui_hud]    ;# DIP_SW5: 1 화면에 정보줄 (디버그)
 set_property -dict {PACKAGE_PIN W1 IOSTANDARD LVCMOS33} [get_ports dip_ext_off]   ;# DIP_SW6: 1 확장 기능 끔
 set_property -dict {PACKAGE_PIN V4 IOSTANDARD LVCMOS33} [get_ports dip_cal]       ;# DIP_SW7: 1 CDS 보정 표시
+set_property -dict {PACKAGE_PIN U4 IOSTANDARD LVCMOS33} [get_ports dip_stage]     ;# DIP_SW8: 1 리셋 버튼 = 다음 스테이지 (디버그)
 
 ## ---- LED 8개: High 면 켜짐 (2주차 자료). led[0] = LED1 이 게이지의 첫 칸 ----
 set_property -dict {PACKAGE_PIN L4 IOSTANDARD LVCMOS33} [get_ports {led[0]}]
@@ -38,9 +39,8 @@ set_property -dict {PACKAGE_PIN N5 IOSTANDARD LVCMOS33} [get_ports {led[7]}]
 set_property -dict {PACKAGE_PIN AA22 IOSTANDARD LVCMOS33} [get_ports servo]
 
 ## ---- UART: 9핀 시리얼 단자(A3, A5)와 USB 시리얼(F6, C6) ----
-## 핀맵 이름(TXD/RXD)이 FPGA 기준인지 칩 기준인지 확인되지 않아 네 핀을 다 잡고 딥 스위치로 송신 핀을 고른다.
-## DIP_SW5 = 단자 (0 9핀 시리얼, 1 USB), DIP_SW3 = 그 단자의 핀 (0 TXD 이름 핀, 1 RXD 이름 핀). 기본은 A3.
-## 고르지 않은 핀은 입력(High-Z). DIP_SW4 를 올리면 넷 다 입력이 되고 LED 로 PC 신호가 들어오는 핀을 보여준다.
+## 송신 핀은 params.vh 의 UART_PIN 으로 고른다 (기본 A3, 보드에서 확인됨). 고르지 않은 핀은 입력(High-Z).
+## UART_PROBE 를 1 로 빌드하면 넷 다 입력이 되고 LED 로 PC 신호가 들어오는 핀을 보여준다.
 ## 풀업: 입력으로 둔 핀이 떠서 잡음으로 깜빡이지 않게 한다 (칩 출력이 연결된 쪽은 칩이 이긴다)
 set_property -dict {PACKAGE_PIN A3 IOSTANDARD LVCMOS33 PULLUP true} [get_ports uart_a3]     ;# UART_TXD1
 set_property -dict {PACKAGE_PIN A5 IOSTANDARD LVCMOS33 PULLUP true} [get_ports uart_a5]     ;# UART_RXD1

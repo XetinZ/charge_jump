@@ -196,13 +196,15 @@ def main():
             diag = f"bytes received {parser.nbytes}   bad packets {parser.bad}"
             canvas.blit(font.render(diag, True, BODY if parser.nbytes else DIM), (16, 40))
             if parser.nbytes == 0:
-                hint = "no bytes: check bitstream, DIP3 (UART pin F6/C6), cable"
+                hint = "no bytes: check bitstream, cable, UART_PIN in params.vh"
             else:
                 hint = "bytes but no packet: check CLOCK SELECT = 1MHz and --baud"
             canvas.blit(font.render(hint, True, DIM), (16, 64))
         else:
             x, y, scr_byte, charge, angle, status = last
             screen, rising = scr_byte & 7, bool(scr_byte & 8)
+            # 디버그 표시 스위치 (보드의 DIP 3, 4, 5). 기본은 모두 꺼짐: 화면에 정보를 그리지 않는다
+            ui_angle, ui_charge, ui_hud = bool(scr_byte & 0x10), bool(scr_byte & 0x20), bool(scr_byte & 0x40)
             state, left, taylor = status & 3, bool(status & 4), bool(status & 8)
             dark = (status >> 6) & 3
             if screen < len(map_surfs):
@@ -217,7 +219,7 @@ def main():
                 canvas.blit(sprite_l if left else sprite_r, (x, y))
 
             # 각도 화살표 (표시용 삼각함수. 게임 결과와 무관)
-            if state in (0, 1):
+            if ui_angle and state in (0, 1):
                 cx, cy = x + tile // 2, y + tile // 2
                 length = 22 + charge // 2
                 rad = math.radians(angle)
@@ -238,15 +240,18 @@ def main():
 
             # HUD: 차지 게이지, 각도, 상태, 삼각함수 모드
             pg.draw.rect(canvas, (10, 11, 18), (0, h, w, HUD_H))
-            pg.draw.rect(canvas, DIM, (12, h + 12, 130, 16), 1)
-            pg.draw.rect(canvas, GOAL if charge == 63 else BODY, (14, h + 14, charge * 2, 12))
-            hud = (f"ANGLE {angle:3d}   {STATE_NAMES[state]:6s}  SCREEN {screen}   "
-                   f"TRIG {'TAYLOR' if taylor else 'ROM'}" + (f"   DARK {dark}" if dark else ""))
-            canvas.blit(font.render(hud, True, TEXT), (156, h + 13))
+            if ui_charge:
+                pg.draw.rect(canvas, DIM, (12, h + 12, 130, 16), 1)
+                pg.draw.rect(canvas, GOAL if charge == 63 else BODY, (14, h + 14, charge * 2, 12))
             stale = time.time() - last_time > 0.5
-            stat = f"ok {parser.good}  bad {parser.bad}" + ("  NO SIGNAL" if stale else "")
-            t = font.render(stat, True, BODY if (stale or parser.bad) else DIM)
-            canvas.blit(t, (w - t.get_width() - 12, h + 13))
+            if ui_hud:
+                hud = (f"ANGLE {angle:3d}   {STATE_NAMES[state]:6s}  SCREEN {screen}   "
+                       f"TRIG {'TAYLOR' if taylor else 'ROM'}" + (f"   DARK {dark}" if dark else ""))
+                canvas.blit(font.render(hud, True, TEXT), (156, h + 13))
+            if ui_hud or stale:                         # 신호가 끊긴 것은 항상 알린다
+                stat = f"ok {parser.good}  bad {parser.bad}" + ("  NO SIGNAL" if stale else "")
+                t = font.render(stat, True, BODY if (stale or parser.bad) else DIM)
+                canvas.blit(t, (w - t.get_width() - 12, h + 13))
 
         if a.scale == 1:
             win.blit(canvas, (0, 0))

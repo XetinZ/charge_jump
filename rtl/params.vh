@@ -25,6 +25,10 @@ localparam integer SERVO_MIN_US    = 700;     // 0도 0.7ms (7주차 자료, HS-
 localparam integer SERVO_SLOPE     = 2276;    // 폭 = MIN + (angle*SLOPE)>>8 → 90도 1.5ms, 180도 2.3ms
 localparam integer SERVO_REVERSE   = 1;       // 1 = 서보에는 (180 - angle) 을 보낸다 (보드에서 방향이 반대였음)
 
+// ---- UART 핀 (보드에서 A3 로 확인됨) ----
+localparam integer UART_PIN   = 0;            // 송신 핀: 0 A3, 1 A5 (9핀 시리얼 단자), 2 F6, 3 C6 (USB 시리얼)
+localparam integer UART_PROBE = 0;            // 1 = 핀 확인용 빌드: 네 핀 모두 입력, LED1~4 에 신호 변화 (pc\uart_probe.py)
+
 // ---- 확장 기능 ----
 localparam integer TAUNT_FRAMES    = 180;     // 떨어졌을 때 LCD 에 놀림 문구를 띄우는 시간 (3초)
 localparam integer SEG_S0_IS_LEFT  = 1;       // 8자리 7-세그먼트: AR_SEG_S0 이 맨 왼쪽 자리면 1
@@ -47,4 +51,7 @@ localparam integer NUM_SCREENS  = 3;
 localparam integer START_SCREEN = 0;
 localparam integer START_X      = 80;
 localparam integer START_Y      = 448;
+// 스테이지별 디버그 이동 위치 (12비트씩, 화면 7 ... 화면 0)
+localparam [95:0] SPAWN_X = {12'd80, 12'd80, 12'd80, 12'd80, 12'd80, 12'd208, 12'd432, 12'd80};
+localparam [95:0] SPAWN_Y = {12'd448, 12'd448, 12'd448, 12'd448, 12'd448, 12'd448, 12'd448, 12'd448};
 // <<< make_map.py

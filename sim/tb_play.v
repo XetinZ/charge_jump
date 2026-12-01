@@ -37,6 +37,21 @@ module tb_play;
             expect_eq("clear persists", state, 3);
             pulse_reset;
         end
+        // ---- 디버그 스테이지 이동: 리셋 버튼이 다음 스테이지의 발판 위로 (3 다음은 1) ----
+        b_dbg = 1;
+        for (j = 1; j <= 3; j = j + 1) begin
+            pulse_reset;
+            expect_eq("stage warp: screen", screen, j % 3);
+            expect_eq("stage warp: idle", state, 0);
+            expect_eq("stage warp: standing on a platform", is_solid(screen, px, py + 16) && is_solid(screen, px + 15, py + 16), 1);
+            repeat (5) do_tick;                          // check_box 가 타일 침범이 없는지 본다
+            expect_eq("stage warp: stays put", state, 0);
+        end
+        expect_eq("stage warp: back at start x", px, dut.INIT_X);
+        start_jump(20, 90); fly(n);                      // 이동 뒤에도 정상 플레이
+        expect_eq("stage warp: can jump after", state, 0);
+        b_dbg = 0; pulse_reset;
+        expect_eq("normal reset still goes to start", screen * 10000 + py, dut.INIT_Y);
         finish_tb;
     end
 endmodule

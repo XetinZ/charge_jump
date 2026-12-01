@@ -209,6 +209,17 @@ module tb_ext;
         repeat (10) begin do_tick; repeat (2000) @(negedge clk); end
         edges = 0; repeat (5000) @(negedge clk);
         expect_eq("jump sound ends", edges, 0);
+        // 클리어음: C5 E5 G5 C6 (반주기 956, 759, 638, 478us), 48프레임 뒤 끝
+        state = 3; do_tick; repeat (4000) @(negedge clk);
+        expect_eq("clear sound note 1 (C5)", half_us, 956);
+        repeat (8) do_tick; repeat (4000) @(negedge clk);
+        expect_eq("clear sound note 2 (E5)", half_us, 759);
+        repeat (8) do_tick; repeat (4000) @(negedge clk);
+        expect_eq("clear sound note 3 (G5)", half_us, 638);
+        repeat (8) do_tick; repeat (4000) @(negedge clk);
+        expect_eq("clear sound note 4 (C6)", half_us, 478);
+        repeat (24) do_tick; edges = 0; repeat (5000) @(negedge clk);
+        expect_eq("clear sound ends, stays silent in clear state", edges, 0);
         state = 0;
 
         // ---- LCD: 초기화, 평소 문구, 떨어짐, 클리어 ----

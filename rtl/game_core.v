@@ -22,6 +22,7 @@ module game_core #(
     input  wire btn_right,
     input  wire btn_right_rise,
     input  wire btn_reset_rise,
+    input  wire dbg_stage,            // 1 = 디버그: 리셋 버튼이 다음 스테이지로 보낸다
 
     // 맵 ROM (동기 읽기 1클록)
     output wire [13:0] map_addr,
@@ -83,6 +84,7 @@ module game_core #(
     wire signed [11:0] ynpx = yn[15:4];
 
     assign facing = (angle > 8'd90);
+    wire [2:0] dbg_next = (screen == TOP_SCR) ? 3'd0 : screen + 3'd1;
     assign rising = (state == 2'd2) && vy[11];
 
     // ---------------- 버튼 래치 (틱 사이에 지나간 짧은 누름을 놓치지 않기 위함) ----------------
@@ -167,7 +169,15 @@ module game_core #(
                 hold_r <= !btn_right ? 4'd0 : (hold_r == ANGLE_REPEAT) ? hold_r : hold_r + 4'd1;
                 phase  <= P_SEND;
 
-                if (reset_l) begin                       // 리셋 버튼: 시작 위치로
+                if (reset_l && dbg_stage) begin          // 디버그: 다음 스테이지의 발판 위로 (맨 위 다음은 처음)
+                    state  <= ST_IDLE;
+                    x      <= {SPAWN_X[dbg_next * 12 +: 12], 4'b0000};
+                    y      <= {SPAWN_Y[dbg_next * 12 +: 12], 4'b0000};
+                    screen <= dbg_next;
+                    vx     <= 0;
+                    vy     <= 0;
+                    charge <= 0;
+                end else if (reset_l) begin              // 리셋 버튼: 시작 위치로
                     state  <= ST_IDLE;
                     x      <= INIT_X * 16;
                     y      <= INIT_Y * 16;
